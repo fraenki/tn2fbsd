@@ -12,6 +12,8 @@ class Context:
         self.notes = []
         # (oid, value, change, freebsd) rows for the MIGRATION.md tunable table.
         self.tunable_changes = []
+        # /etc/cron.d/tn2fbsd lines contributed by other generators (e.g. scrub).
+        self.extra_cron = []
         # sysctl.conf lines contributed by non-tunable generators (e.g. NFS).
         self.extra_sysctls = []
 

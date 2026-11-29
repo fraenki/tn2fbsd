@@ -10,6 +10,15 @@ intro = "Import the TrueNAS pools before starting any service. TrueNAS mounted t
 verify = 'Verify the resulting mountpoints with `zfs get -r mountpoint <pool>`. With `zfs_enable="YES"` (set in the generated rc.conf) the pools auto-import from the cachefile on subsequent boots. Do not run `zpool upgrade` unless you are sure the pools no longer need to be imported on the original system.'
 encrypted = "Pools {pools} use legacy GELI encryption: attach the GELI providers with their key/passphrase before importing."
 
+[scrub]
+variants = '''
+The scrub tasks are written to `/etc/periodic.conf` in two variants:
+
+- Daily (active): the scrub setup provided by the FreeBSD base system. The periodic(8) daily run at 03:01 scrubs a pool once its threshold is reached. The original start times are lost.
+- Original schedule (commented out): cron starts the scrub at the start times of the TrueNAS scrub tasks. To use it, comment out the active scrub lines in `/etc/periodic.conf` and uncomment the other scrub lines there and in `{path}`.
+
+With both variants each pool is scrubbed in the first run after the migration, because `800.scrub-zfs` doesn't recognize the scrubs TrueNAS recorded in `zpool history`.'''
+
 [tunables]
 renamed_intro = "Already written to the generated files under the new name with the original value; no action needed."
 removed_intro = "No longer available on newer FreeBSD versions. Review the values to decide whether they still matter."
@@ -23,7 +32,6 @@ ssh_enabled = "SSH: the base-system sshd is enabled (sshd_enable) instead of the
 nfs_v3owner = "NFS: NFSv4 uses the numeric ownership model; vfs.nfs.enable_uidtostring and vfs.nfsd.enable_stringtouid are set in /etc/sysctl.conf."
 nfs_nfsuserd = "NFS: NFSv4 name mapping uses nfsuserd{domain}."
 cron = "Cron jobs: the enabled TrueNAS cron jobs were written to {path}. On FreeBSD cron(8) runs them directly as the listed user; review the commands and their paths before enabling cron."
-scrub = "ZFS scrub: FreeBSD's periodic(8) scrub runs daily and only starts a scrub once the per-pool threshold (days) has elapsed. The original per-task cron schedule is not preserved."
 zettarepl = "zettarepl: install the [zettarepl port/package](https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=298860), then enable the service with `sysrc zettarepl_enable=YES` and start it with `service zettarepl start`."
 zettarepl_secret = "zettarepl.yaml contains private SSH key material; keep it mode 0600."
 smb_install = "SMB: install the Samba package with `pkg install samba423`. The generated rc.conf already enables the service (samba_server_enable); start it with `service samba_server start`."

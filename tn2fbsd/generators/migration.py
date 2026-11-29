@@ -6,12 +6,12 @@ complete. Prose lives in data/messages.toml (see tn2fbsd.text).
 import json
 
 from ..text import text
-from . import advanced, users
+from . import advanced, scrub, users
 
 # Manual steps are grouped by topic in this order.
 _CATEGORY_ORDER = [
-    "pools", "network", "tunables", "nfs", "smb", "ssh", "zettarepl", "scrub",
-    "cron", "disks", "general",
+    "pools", "network", "tunables", "nfs", "smb", "ssh", "zettarepl", "cron",
+    "disks", "general",
 ]
 
 
@@ -147,6 +147,10 @@ def generate(ctx):
     changes_section = _tunable_changes_section(ctx.tunable_changes)
     if changes_section:
         lines += ["", *changes_section]
+
+    scrub_section = scrub.migration_section(ctx.db)
+    if scrub_section:
+        lines += ["", *scrub_section]
 
     lines += ["", "## Manual steps", ""]
     lines += [f"- {note}" for note in _manual_steps(ctx)]
