@@ -6,7 +6,7 @@ share derived from sharing_cifs_share, using the VFS objects available in the
 stock FreeBSD samba build. MIGRATION.md documents the registry.tdb fallback for
 exact TrueNAS fidelity.
 """
-from ..db import as_bool
+from ..db import as_bool, service_enabled
 from ..text import text
 
 LOG_LEVELS = {"DEBUG": "10", "FULL": "3", "MINIMUM": "1", "NONE": "0", "NORMAL": "2"}
@@ -115,7 +115,7 @@ def _share_section(share, aapl_extensions):
 
 def generate(ctx):
     config = ctx.db.one("services_cifs")
-    if not config:
+    if not config or not service_enabled(ctx.db, "cifs"):
         return
     aapl = as_bool(config["cifs_srv_aapl_extensions"])
 

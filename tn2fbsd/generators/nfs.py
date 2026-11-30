@@ -1,5 +1,5 @@
 """NFS shares -> /etc/exports, and NFS service flags -> /etc/rc.conf."""
-from ..db import as_bool, json_list, words
+from ..db import as_bool, json_list, service_enabled, words
 from ..text import text
 
 
@@ -47,6 +47,9 @@ def _share_lines(share, v4_enabled):
 
 
 def generate(ctx):
+    if not service_enabled(ctx.db, "nfs"):
+        return
+
     config = ctx.db.one("services_nfs")
     shares = ctx.db.all("sharing_nfs_share", where="nfs_enabled=1", order="id")
     if not shares:

@@ -5,6 +5,7 @@ complete. Prose lives in data/messages.toml (see tn2fbsd.text).
 """
 import json
 
+from ..db import service_enabled
 from ..text import text
 from . import advanced, scrub, users
 
@@ -25,13 +26,15 @@ def _pool_of(path):
 
 
 def _referenced_pools(db):
-    """Pool names appearing in share/home paths."""
+    """Pool names appearing in home paths and in share paths of enabled services."""
     pools = set()
-    for row in db.all("sharing_nfs_share"):
-        for path in json.loads(row["nfs_paths"] or "[]"):
-            pools.add(_pool_of(path))
-    for row in db.all("sharing_cifs_share"):
-        pools.add(_pool_of(row["cifs_path"]))
+    if service_enabled(db, "nfs"):
+        for row in db.all("sharing_nfs_share"):
+            for path in json.loads(row["nfs_paths"] or "[]"):
+                pools.add(_pool_of(path))
+    if service_enabled(db, "cifs"):
+        for row in db.all("sharing_cifs_share"):
+            pools.add(_pool_of(row["cifs_path"]))
     for row in db.all("account_bsdusers", where="bsdusr_builtin=0"):
         pools.add(_pool_of(row["bsdusr_home"]))
     pools.discard(None)
@@ -119,7 +122,9 @@ def _manual_steps(ctx):
 
     notes += [("disks", note) for note in advanced.migration_notes(ctx.db)]
 
-    smb_users = ctx.db.all("account_bsdusers", where="bsdusr_smb=1 AND bsdusr_builtin=0")
+    smb_users = []
+    if service_enabled(ctx.db, "cifs"):
+        smb_users = ctx.db.all("account_bsdusers", where="bsdusr_smb=1 AND bsdusr_builtin=0")
     if smb_users:
         names = ", ".join(u["bsdusr_username"] for u in smb_users)
         notes.append(("smb", text("notes", "smb_auth", names=names)))

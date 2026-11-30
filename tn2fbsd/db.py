@@ -36,6 +36,14 @@ def as_bool(value):
     return bool(value)
 
 
+def service_enabled(db, name):
+    """Whether the TrueNAS service (services_services.srv_service) is enabled."""
+    return any(
+        r["srv_service"] == name and as_bool(r["srv_enable"])
+        for r in db.all("services_services")
+    )
+
+
 def json_list(value):
     """Decode a JSON-encoded list column, tolerating empty/NULL values."""
     if not value:
