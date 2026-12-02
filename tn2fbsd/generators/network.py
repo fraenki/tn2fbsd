@@ -94,8 +94,9 @@ def rcconf_lines(db):
     handled = set(lagg_names) | set(vlan_names) | set(bridge_names) | member_names
 
     lines = []
-    # All cloned pseudo-interfaces are created via cloned_interfaces.
-    cloned = lagg_names + vlan_names + bridge_names
+    # laggs are created before bridges, which may use them as members. VLANs are
+    # created through vlans_<parent> instead (see below).
+    cloned = lagg_names + bridge_names
     if cloned:
         lines.append(f'cloned_interfaces="{" ".join(cloned)}"')
 
@@ -114,12 +115,14 @@ def rcconf_lines(db):
     for member in sorted(member_names):
         lines.append(f'ifconfig_{member}="up"')
 
-    # ifconfig(8) requires the vlan tag and vlandev parent to be set together, so
-    # they are supplied as create_args (ifconfig <name> create ...); the
-    # ifconfig_<name> line then carries only the address.
+    # rc.d/netif creates the entries of vlans_<parent> after it has applied
+    # ifconfig_<parent>, as "ifconfig <vlan> create vlandev <parent>" followed by
+    # create_args_<vlan>. The tag goes to create_args, the address to ifconfig_<vlan>.
+    vlans_by_parent = {}
     for vlan in vlans:
         name = vlan["vlan_vint"]
-        create_args = f"vlan {vlan['vlan_tag']} vlandev {vlan['vlan_pint']}"
+        vlans_by_parent.setdefault(vlan["vlan_pint"], []).append(name)
+        create_args = f"vlan {vlan['vlan_tag']}"
         if vlan["vlan_pcp"] is not None:
             create_args += f" vlanpcp {vlan['vlan_pcp']}"
         lines.append(f'create_args_{name}="{create_args}"')
@@ -128,12 +131,16 @@ def rcconf_lines(db):
             lines += _iface_lines(name, ifrow, aliases)
         else:
             lines.append(f'ifconfig_{name}="up"')
+    for parent in sorted(vlans_by_parent):
+        lines.append(f'vlans_{parent}="{" ".join(sorted(vlans_by_parent[parent]))}"')
 
     for bridge in bridges:
         ifrow = interfaces[bridge["interface_id"]]
         prefix = [f"addm {member}" for member in json_list(bridge["members"])]
         lines += _iface_lines(ifrow["int_interface"], ifrow, aliases, prefix)
 
+    # Interfaces that get an ifconfig_ line from the blocks above or below.
+    configured_names = set(handled)
     for row in interfaces.values():
         name = row["int_interface"]
         if name in handled:
@@ -147,7 +154,12 @@ def rcconf_lines(db):
         )
         if not configured:
             continue
+        configured_names.add(name)
         lines += _iface_lines(name, row, aliases)
+
+    # A VLAN parent has to be up; parents without any other configuration get "up".
+    for parent in sorted(set(vlans_by_parent) - configured_names):
+        lines.append(f'ifconfig_{parent}="up"')
 
     if gc["gc_ipv4gateway"]:
         lines.append(f'defaultrouter="{gc["gc_ipv4gateway"]}"')
